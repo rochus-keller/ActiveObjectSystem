@@ -1,0 +1,14 @@
+MODULE HelloWorld;
+
+IMPORT
+	AosOut;
+
+PROCEDURE Hello*(par : ANY) : ANY;
+BEGIN
+	AosOut.String("Hello"); AosOut.Ln; 
+	RETURN NIL
+END Hello;
+
+PROCEDURE HelloCn*(par : ANY) : ANY;
+BEGIN
+	AosOut.String("
