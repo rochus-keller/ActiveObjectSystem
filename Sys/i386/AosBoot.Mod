@@ -627,42 +627,95 @@ BEGIN
 	RETURN ORD(ch)
 END GetPar;
 
-(* Read boot table. *)
 
-PROCEDURE ReadBootTable(bt: LONGINT);
-	VAR i, j, d, p, type, addr, size, heapSize: LONGINT;  ch: CHAR;
+(** Read Multiboot Info (MBI) from the stack provided by aosbootlinker *)
+PROCEDURE ReadBootTable;
+VAR 
+	bp, mbi, flags, memLower, memUpper: LONGINT;
+	ptr, i: LONGINT; 
+	ch: CHAR;
 BEGIN
-	heapSize := 0;  lowTop := 0;
-	p := bt;  d := 0;
-	LOOP
-		SYSTEM.GET(p, type);
-		IF type = -1 THEN
-			EXIT	(* end *)
-		ELSIF type = 3 THEN	(* boot memory/top of low memory *)
-			SYSTEM.GET(p+8, addr);  SYSTEM.GET(p+12, size);
-			lowTop := addr+size
-		ELSIF type = 4 THEN	(* free memory/extended memory size *)
-			SYSTEM.GET(p+8, addr);  SYSTEM.GET(p+12, size);
-			IF addr = HeapAdr THEN heapSize := size END
-		ELSIF type = 5 THEN	(* HD config *)
-			IF d < MaxDisks THEN
-				chs[d].cyls := GetPar(p, 0) + 100H*GetPar(p, 1);
-				chs[d].hds := GetPar(p, 2);  chs[d].spt := GetPar(p, 14);
-				INC(d)
-			END
-		ELSIF type = 8 THEN	(* config strings *)
-			i := p+8;  j := 0;	(* copy the config strings over *)
-			LOOP
-				SYSTEM.GET(i, ch);  config[j] := ch;  INC(i);  INC(j);
-				IF ch = 0X THEN EXIT END;
-				REPEAT SYSTEM.GET(i, ch);  config[j] := ch;  INC(i);  INC(j) UNTIL ch = 0X;	(* end of name *)
-				REPEAT SYSTEM.GET(i, ch);  config[j] := ch;  INC(i);  INC(j) UNTIL ch = 0X	(* end of value *)
-			END
-		END;
-		SYSTEM.GET(p+4, size);  INC(p, size)
+	lowTop := 0; memTop := 0;
+
+	(* Fetch the Multiboot Info Pointer (MBI) from the stack.
+	   Because aosbootlinker does:
+	     MOV ESP, <stack_top>
+	     PUSH EBX (MBI pointer)
+	     CALL AosBoot_Body
+	   When we are inside ReadBootTable, the stack looks like:
+	     [EBP]    -> AosBoot body's EBP
+	     [EBP+4]  -> Return address to AosBoot body
+	     [EBP+8]  -> Return address to linker dispatcher
+	     [EBP+12] -> The pushed EBX (MBI pointer)
+	*)
+	SYSTEM.GETREG(5, bp);        (* Get EBP of ReadBootTable *)
+	SYSTEM.GET(bp, bp);          (* Step up to AosBoot BEGIN block's frame *)
+	SYSTEM.GET(bp + 8, mbi);     (* Fetch the pushed EBX parameter *)
+	
+	IF mbi = 0 THEN HALT(99) END;
+
+	SYSTEM.GET(mbi, flags);
+
+	(* Parse Memory from Multiboot Info *)
+	IF 0 IN SYSTEM.VAL(SET, flags) THEN
+		SYSTEM.GET(mbi + 4, memLower);
+		SYSTEM.GET(mbi + 8, memUpper);
+		lowTop := memLower * 1024;
+		memTop := HeapAdr + (memUpper * 1024);
+	ELSE
+		HALT(99);
 	END;
-	ASSERT((heapSize # 0) & (lowTop # 0));
-	memTop := HeapAdr+heapSize
+
+	(* Parse Command Line into AOS Key\0Value\0 format *)
+	i := 0;
+	IF 2 IN SYSTEM.VAL(SET, flags) THEN
+		SYSTEM.GET(mbi + 16, ptr);
+		
+		(* Skip the kernel name (everything up to the first space) *)
+		LOOP
+			SYSTEM.GET(ptr, ch);
+			IF (ch = " ") OR (ch = 0X) THEN EXIT END;
+			INC(ptr);
+		END;
+
+		LOOP
+			(* Skip separating spaces *)
+			WHILE ch = " " DO INC(ptr); SYSTEM.GET(ptr, ch) END;
+			IF ch = 0X THEN EXIT END;
+
+			(* Read Key *)
+			WHILE (ch # "=") & (ch # 0X) DO
+				IF i < LEN(config) - 2 THEN config[i] := ch; INC(i) END;
+				INC(ptr); SYSTEM.GET(ptr, ch);
+			END;
+			config[i] := 0X; INC(i); (* Null-terminate Key *)
+
+			IF ch = "=" THEN
+				INC(ptr); SYSTEM.GET(ptr, ch);
+				
+				(* Check if Value is enclosed in quotes (e.g. Boot1="...") *)
+				IF ch = '"' THEN
+					INC(ptr); SYSTEM.GET(ptr, ch);
+					WHILE (ch # '"') & (ch # 0X) DO
+						IF i < LEN(config) - 2 THEN config[i] := ch; INC(i) END;
+						INC(ptr); SYSTEM.GET(ptr, ch);
+					END;
+					IF ch = '"' THEN INC(ptr); SYSTEM.GET(ptr, ch) END; (* Consume closing quote *)
+				ELSE
+					(* Value without quotes, read until space *)
+					WHILE (ch # " ") & (ch # 0X) DO
+						IF i < LEN(config) - 2 THEN config[i] := ch; INC(i) END;
+						INC(ptr); SYSTEM.GET(ptr, ch);
+					END;
+				END;
+			END;
+			config[i] := 0X; INC(i); (* Null-terminate Value *)
+		END;
+	END;
+	
+	config[i] := 0X; (* Double-null termination signals the end of the AOS config array *)
+	
+	ASSERT((memTop # 0) & (lowTop # 0));
 END ReadBootTable;
 
 (** Read a byte from the non-volatile setup memory. *)
@@ -805,11 +858,15 @@ END CheckMemory;
 
 (* Init code called from OBL.  EAX = boot table offset.  ESI, EDI=initRegs.  2k stack is available.  No trap handling. *)
 
+(* Init code called by aosbootlinker dispatcher. *)
 BEGIN
-	SYSTEM.GETREG(SYSTEM.EAX, bootFlag);	(* EAX from bootstrap loader *)
-	SYSTEM.GETREG(6, initRegs[0]);  SYSTEM.GETREG(7, initRegs[1]);	(* initRegs0 & initRegs1 *)
+	(* EAX contains Multiboot magic (0x2BADB002). We capture it just in case. *)
+	SYSTEM.GETREG(SYSTEM.EAX, bootFlag);	
+	SYSTEM.GETREG(6, initRegs[0]);  SYSTEM.GETREG(7, initRegs[1]); (* ESI & EDI *)
 	SYSTEM.PUT(0472H, 01234H);	(* soft boot flag, for when we reboot *)
-	ReadBootTable(bootFlag);
+	
+	ReadBootTable;
+	
 	CheckMemory;
 	SearchMP;
 	AllocateDMA;	(* must be called after SearchMP, as lowTop is modified *)

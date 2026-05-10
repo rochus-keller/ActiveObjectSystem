@@ -21,8 +21,8 @@ Key references:
 
 ## Roadmap
 
-- [ ] Categorize and reorganize source files
-- [ ] Modify kernel to support Multiboot, obsolete the original OBL assembler bootloader
+- [x] Categorize and reorganize source files
+- [ ] Modify kernel to support Multiboot, obsolete the original OBL assembler bootloader (WIP)
 - [ ] Extend OP2 by the minimally required features to compile the system
 - [ ] Migrate AosLinker to C99
 - [ ] Boot inner core on x86 QEMU, extend to full system
@@ -41,8 +41,9 @@ Key references:
 ### 2026-05-09
 
 - Copied all module source files [from here](https://github.com/OberonSystem3/AOS_Bluebottle_Sources), converted them to Latin-1
-- Categorized modules, moved platform dependents to i386 folders
-- Inner core project with all modules linked into AosIDE.Bin
+- Categorized modules, moved platform dependents to i386 folders; migrated build script from 2.3.7
+- Inner core project with all modules linked into AosIDE.Bin; modifications so that OP2 v2.3.7 can compile it
+- Modified AosBoot to get the config string from multiboot record; tests with aosbootlinker.c WIP
 
 ---
 

@@ -383,32 +383,32 @@ END FPURestoreFull;
 
 (* stateAdr must be the address of a 16-byte aligned memory area of at least 512 bytes *)
 PROCEDURE -SSESaveFull(stateAdr: LONGINT);
-CODE {SYSTEM.i386, SYSTEM.FPU, SYSTEM.SSE2}
+CODE {SYSTEM.i386, SYSTEM.FPU}
 	POP EAX
-	FXSAVE [EAX]
+	DB 0FH, 0AEH, 00H  (* FXSAVE [EAX] *)
 	FWAIT
 	FNINIT
 END SSESaveFull;
 
 PROCEDURE -SSERestoreFull(stateAdr: LONGINT);
-CODE {SYSTEM.i386, SYSTEM.FPU, SYSTEM.SSE2}
+CODE {SYSTEM.i386, SYSTEM.FPU}
 	POP EAX
-	FXRSTOR [EAX] 
+	DB 0FH, 0AEH, 08H  (* FXRSTOR [EAX] *) 
 END SSERestoreFull;
 
 PROCEDURE -SSESaveMin(stateAdr: LONGINT);
-CODE {SYSTEM.i386, SYSTEM.FPU, SYSTEM.SSE2}
+CODE {SYSTEM.i386, SYSTEM.FPU}
 	POP EAX
 	FNSTCW [EAX]
 	FWAIT
-	STMXCSR 24[EAX]
+	DB 0FH, 0AEH, 58H, 18H  (* STMXCSR 24[EAX] *)
 END SSESaveMin;
 
 PROCEDURE -SSERestoreMin(stateAdr: LONGINT);
-CODE {SYSTEM.i386, SYSTEM.FPU, SYSTEM.SSE2}
+CODE {SYSTEM.i386, SYSTEM.FPU}
 	POP EAX
 	FLDCW [EAX]
-	LDMXCSR 24[EAX]
+	DB 0FH, 0AEH, 50H, 18H  (* LDMXCSR 24[EAX] *)
 END SSERestoreMin;
 
 (* Helper functions for SwitchTo. *)
@@ -1070,7 +1070,7 @@ BEGIN
 		AosOut.Enter; AosOut.String("NewStack"); AosOut.Hex(t.stack.adr, 9);
 		AosOut.Hex(t.stack.high, 9); AosOut.Exit
 	END;
-	FOR id := 0 TO AosBoot.MaxCPU-1 DO t.perfCyc[id] := 0 END;
+	FOR id := 0 TO AosBoot.MaxCPU-1 DO t.perfCyc[id] := AosBoot.LIntToHInt(0) END;
 	new := t
 END NewProcess;
 

@@ -707,14 +707,14 @@ VAR fs: FileSystem; f: File; prefix: Prefix; fname: POINTER TO ARRAY OF CHAR;
 BEGIN {EXCLUSIVE}
 	NEW(fname,LEN(name)); (* was VLA originally *)
 	f := NIL;
-	SplitName(name, prefix, fname);
+	SplitName(name, prefix, fname^);
 	IF prefix = "" THEN
 		fs := fsroot;
 		WHILE (fs # NIL) & (f = NIL) DO
-			f := OpenOld(seacher, fs, fname); fs := fs.next
+			f := OpenOld(seacher, fs, fname^); fs := fs.next
 		END
 	ELSE
-		f := OpenOld(seacher, FindFS(prefix), fname)
+		f := OpenOld(seacher, FindFS(prefix), fname^)
 	END;
 	RETURN f
 END Old;
@@ -725,7 +725,7 @@ PROCEDURE New*(name: ARRAY OF CHAR): File;
 VAR fs: FileSystem; f: File; prefix: Prefix; fname: POINTER TO ARRAY OF CHAR;
 BEGIN {EXCLUSIVE}
 	NEW(fname,LEN(name)); (* was VLA originally *)
-	f := NIL; SplitName(name, prefix, fname);
+	f := NIL; SplitName(name, prefix, fname^);
 	IF prefix = "" THEN
 		fs := fsroot;	(* use default file system *)
 		IF fname = "" THEN	(* anonymous file on unspecified file system *)
@@ -739,7 +739,7 @@ BEGIN {EXCLUSIVE}
 	END;
 	IF fs # NIL THEN
 		IF (fs.vol = NIL) OR ~(ReadOnly IN fs.vol.flags) THEN
-			f := fs.New0(fname);
+			f := fs.New0(fname^);
 (* GC
 			IF f # NIL THEN
 				AosHeap.RegisterFinalizer(f, Collect)
@@ -756,11 +756,11 @@ PROCEDURE Delete*(VAR name: ARRAY OF CHAR; VAR res: LONGINT);
 VAR fs: FileSystem; f: File; key: LONGINT; prefix: Prefix; fname: POINTER TO ARRAY OF CHAR;
 BEGIN {EXCLUSIVE}
 	NEW(fname, LEN(name)); (* was VLA originally *)
-	SplitName(name, prefix, fname);
+	SplitName(name, prefix, fname^);
 	IF prefix = "" THEN fs := fsroot ELSE fs := FindFS(prefix) END;
 	IF fs # NIL THEN
 		IF (fs.vol = NIL) OR ~(ReadOnly IN fs.vol.flags) THEN
-			fs.Delete0(fname, key, res);
+			fs.Delete0(fname^, key, res);
 			IF key # 0 THEN
 				LOOP	(* remove all occurances of file (fs,key) from collection. *)
 					f := FindOpenFile(seacher, fs, key);
@@ -785,15 +785,15 @@ VAR
 BEGIN {EXCLUSIVE}
 	NEW(fold, LEN(old)); (* was VLA originally *)
 	NEW(fnew, LEN(new)); (* dito *)
-	SplitName(old, pold, fold);
-	SplitName(new, pnew, fnew);
+	SplitName(old, pold, fold^);
+	SplitName(new, pnew, fnew^);
 	IF pold = "" THEN ofs := fsroot ELSE ofs := FindFS(pold) END;
 	IF pnew = "" THEN nfs := fsroot ELSE nfs := FindFS(pnew) END;
 	IF (nfs # NIL) & (ofs = nfs) THEN
 		IF (nfs.vol = NIL) OR ~(ReadOnly IN nfs.vol.flags) THEN
-			key := nfs.FileKey(fold);
+			key := nfs.FileKey(fold^);
 			IF key # 0 THEN f := FindOpenFile(seacher, nfs, key) ELSE f := NIL END;
-			nfs.Rename0(fold, fnew, f, res)
+			nfs.Rename0(fold^, fnew^, f, res)
 		ELSE
 			res := 2905	(* can not modify read-only volume *)
 		END
@@ -862,18 +862,18 @@ VAR
 	prefix: Prefix; fmask: POINTER TO ARRAY OF CHAR;
 BEGIN {}
 	NEW(fmask, LEN(mask)); (* was VLA originally *)
-	SplitName(mask, prefix, fmask);
+	SplitName(mask, prefix, fmask^);
 	IF prefix = "" THEN
 		GetList(ft);
 		IF ft # NIL THEN
 				(* FIX: deadlock possible if fs containing anonymous file does not allow concurrent Enumerate and Write *)
 			FOR i := 0 TO LEN(ft^)-1 DO
-				ft[i].Enumerate0(fmask, flags, enum)
+				ft[i].Enumerate0(fmask^, flags, enum)
 			END
 		END
 	ELSE
 		fs := This(prefix);
-		IF fs # NIL THEN fs.Enumerate0(fmask, flags, enum) END
+		IF fs # NIL THEN fs.Enumerate0(fmask^, flags, enum) END
 	END
 END Enumerate;
 
