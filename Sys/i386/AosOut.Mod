@@ -162,6 +162,7 @@ BEGIN
 		IF V24 IN tmode THEN	(* V24 tracing on *)
 			Write(c)
 		END;
+		SYSTEM.PORTOUT(0E9H, c);	(* QEMU debug console *)
 		INC(ofs)
 	END;
 	AosLocks.Release(AosLocks.AosOutLow)

@@ -13,7 +13,7 @@ MODULES_FILE="Modules.txt"
 # Loop through each line in the file
 while IFS= read -r name || [[ -n "$name" ]]; do
     # Execute the command with the path prefix
-    ../toolchain/op2 "../output/drive/$name"
+    ../toolchain/op2 --aos "../output/drive/$name"
 done < "$MODULES_FILE"
 
 ../toolchain/aosbootlinker --multiboot --enable-stack --autofix AosBoot AosLocks AosOut AosMemory AosHeap AosInterrupts AosModules AosActive AosProcessors AosKernel AosIO AosCommands AosFS AosLoader AosTrap AosPlugins AosDisks AosCaches AosDiskVolumes AosClock AosDiskFS AosConsole PCI AosATADisks

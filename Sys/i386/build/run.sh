@@ -1,6 +1,6 @@
 qemu-system-i386 \
   -kernel ../output/image.bin \
-  -append "BootVol=SYS AosFS IDE0;AosFS=OFSDiskVolumes.New OFSAosFiles.NewFS;MT=;MP=;MB=-3;DMASize=14800H;TraceModules=1;Display=;DDriver=DisplayLinear;DMode=00000147H;TraceConsole=1;" \
+  -append 'BootVol1="SYS AosFS IDE0" AosFS="AosDiskVolumes.New AosDiskFS.NewFS"' \
   -debugcon stdio \
   -netdev user,id=mynet0 \
   -device ne2k_pci,netdev=mynet0 \

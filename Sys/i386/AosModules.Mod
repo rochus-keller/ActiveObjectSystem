@@ -103,6 +103,11 @@ TYPE
 		VAR i: LONGINT;  ptr: SYSTEM.PTR;
 		BEGIN
 			IF published THEN	(* mark global pointers *)
+				SYSTEM.PORTOUT(0E9H, CHR(ORD("G")));
+				AosOut.Hex(SYSTEM.VAL(LONGINT, ptrAdr), 9);
+				AosOut.Char("L");  AosOut.Int(LEN(ptrAdr), 1);
+				AosOut.Char("P");  AosOut.Int(pointers, 1);
+				AosOut.Ln;
 				FOR i := 0 TO LEN(ptrAdr)-1 DO
 					SYSTEM.GET(ptrAdr[i], ptr);
 					IF ptr # NIL THEN AosHeap.Mark(ptr) END
