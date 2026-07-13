@@ -22,10 +22,11 @@ Key references:
 ## Roadmap
 
 - [x] Categorize and reorganize source files
-- [ ] Modify kernel to support Multiboot, obsolete the original OBL assembler bootloader (WIP)
-- [ ] Extend OP2 by the minimally required features to compile the system
-- [ ] Migrate AosLinker to C99
-- [ ] Boot inner core on x86 QEMU, extend to full system
+- [x] Modify kernel to support Multiboot, obsolete the original OBL assembler bootloader (WIP)
+- [x] Extend OP2 by the minimally required features to compile the system
+- [x] Migrate AosLinker to C99
+- [x] Boot inner core on x86 QEMU
+- [ ] Extend QEMU to full system (WIP)
 - [ ] Redesign portable modules with inline assembler
 - [ ] Migrate drivers from Oberon System 3 Raspi version
 - [ ] Boot on Raspberry Pi Model 3B (QEMU + native)
@@ -44,6 +45,32 @@ Key references:
 - Categorized modules, moved platform dependents to i386 folders; migrated build script from 2.3.7
 - Inner core project with all modules linked into AosIDE.Bin; modifications so that OP2 v2.3.7 can compile it
 - Modified AosBoot to get the config string from multiboot record; tests with aosbootlinker.c WIP
+
+### 2026-07-13
+
+What a journey! What looked like a decently quick patch in the beginning turned into a multi-week on/off adventure. I started with a fork of
+the multibootlinker tool and the OP2 version I used for the Oberon System 3 project, assuming "sufficient" compatibility with the
+AOS OP2 version after an initial review of the code. The overarching goal was to replace the original AOS real-mode assembler 
+bootloader (OBL) with the aosbootlinker so the OS could be booted directly via QEMU’s -kernel flag. 
+
+But my OP2 version injected a 4-byte guard word (for the old SELF pointer) into the code section, offsetting all code-relative addresses (jump tables, 
+SysFixes, proc variables) by 4 bytes. This caused cascading crashes until a provisoric +4 patch was added to the linker, and eventually a compatibility 
+--aos compiler flag to generate a compatible constant section. 
+
+The aosbootlinker had to perfectly emulate the AOS memory allocator. If a single block tag, type descriptor, or array header was off by one byte, the 
+AOS sweep phase would read garbage and triple-fault. Getting the C code to output exact AOS-compliant type descriptors (with proper sentinels and 
+ProtTypeBit flags) was a painstaking trial-and-error process.
+
+The "Protected Object" memory corruption was the hardest bug of the entire project. The system kept crashing with "queue corruption" in AosActive.Get. 
+It eventually turned out that the aosbootlinker wasn't patching NewRec -> NewProtRec for protected objects imported from other modules (like AosFS importing
+AosKernel.FinalizedCollection). Because they were allocated without the 48-byte protected header, calling Unlock caused the kernel to write into adjacent 
+memory (overwriting type descriptors).
+
+The Oberon System initialized the display buffer in the V86 module relying on real-mode VESA BIOS calls; AOS instead moved all these call to the OBL and assembler.
+Instead of migrating V86.Mod, a native AosDisplayVBE.Mod driver directly configures QEMU's DISPI registers via PCI BAR0 to set a 
+framebuffer entirely in 32-bit protected mode.
+
+Now, finally, the system boots and the display driver is dynamically loaded from the emulated drive. Next I try to run the included Oberon System on top of AOS.
 
 ---
 

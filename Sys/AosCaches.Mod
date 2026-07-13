@@ -11,7 +11,7 @@ CONST
 
 	CacheUpdateTime = 5*1000;	(* in ms *)
 	
-	Trace = TRUE;
+	Trace = FALSE;
 	
 TYPE
 	Buffer* = OBJECT	(** all fields read-only *)

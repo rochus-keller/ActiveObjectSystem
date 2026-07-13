@@ -1,11 +1,8 @@
 qemu-system-i386 \
   -kernel ../output/image.bin \
-  -append 'BootVol1="SYS AosFS IDE0" AosFS="AosDiskVolumes.New AosDiskFS.NewFS"' \
+  -append 'BootVol1="SYS AosFS IDE0" AosFS="AosDiskVolumes.New AosDiskFS.NewFS" DWidth=1024 DHeight=768 DDepth=32 TraceModules=1 BootSystem="SEQ AosDisplayVBE.Install;AosKeyboard.Install;AosMousePS2.Install;AosOberonInput.Install"' \
   -debugcon stdio \
-  -netdev user,id=mynet0 \
-  -device ne2k_pci,netdev=mynet0 \
-  -audiodev driver=pa,id=pa1 \
-  -device sb16,audiodev=pa1 \
+  -vga std -no-reboot \
   -drive file=../output/drive.img,format=raw 
   
-# NOTE: Display=Displays. searches for Displays.Display.Obj; Display= searches for Display.Obj
+

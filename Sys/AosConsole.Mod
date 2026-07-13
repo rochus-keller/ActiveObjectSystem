@@ -21,7 +21,7 @@ IMPORT
 	AosBoot, AosOut, AosModules, AosFS, AosLoader, AosCommands;
 
 CONST
-	Trace = FALSE;
+	Trace = TRUE;
 
 PROCEDURE BootCommand(config: ARRAY OF CHAR; flags: SET);
 VAR i, j, res: LONGINT; par: ARRAY 32 OF CHAR; s: ARRAY 256 OF CHAR;
@@ -163,6 +163,7 @@ END OpenVolumes;
 
 BEGIN
 	AosModules.AddLoader(".Obx", AosLoader.LoadObj);
+	AosModules.AddLoader(".Obj", AosLoader.LoadObj);
 	OpenVolumes;
 	BootCommand("Boot", {AosCommands.Wait});
 	BootCommand("BootSystem", {})

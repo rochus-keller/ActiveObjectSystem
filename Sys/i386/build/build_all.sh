@@ -3,7 +3,7 @@
 set -e
 
 # copy all source files to the drive staging
-# cp ../../rootfs/* ../output/drive
+cp ../../../rootfs/* ../output/drive
 cp ../*.Mod ../output/drive
 cp ../../*.Mod ../output/drive
 
@@ -16,7 +16,11 @@ while IFS= read -r name || [[ -n "$name" ]]; do
     ../toolchain/op2 --aos "../output/drive/$name"
 done < "$MODULES_FILE"
 
-../toolchain/aosbootlinker --multiboot --enable-stack --autofix AosBoot AosLocks AosOut AosMemory AosHeap AosInterrupts AosModules AosActive AosProcessors AosKernel AosIO AosCommands AosFS AosLoader AosTrap AosPlugins AosDisks AosCaches AosDiskVolumes AosClock AosDiskFS AosConsole PCI AosATADisks
+../toolchain/aosbootlinker --multiboot --enable-stack --autofix \
+  AosBoot AosLocks AosOut AosMemory AosHeap AosInterrupts AosModules \
+  AosActive AosProcessors AosKernel AosIO AosCommands AosFS AosLoader \
+  AosTrap AosPlugins AosDisks AosCaches AosDiskVolumes AosClock AosDiskFS \
+  PCI AosATADisks AosConsole
 
 mv *.Obj ../output/drive
 mv image.bin ../output

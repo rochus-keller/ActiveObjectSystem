@@ -22,3 +22,5 @@ AosDiskFS.Mod
 AosConsole.Mod
 Aos.PCI.Mod
 AosATADisks.Mod
+AosDisplays.Mod
+AosDisplayVBE.Mod

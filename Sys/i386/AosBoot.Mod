@@ -662,17 +662,6 @@ BEGIN
 		SYSTEM.GET(mbi + 8, memUpper);
 		lowTop := memLower * 1024;
 		memTop := HeapAdr + (memUpper * 1024);
-		SYSTEM.PORTOUT(0E9H, "L"); (* debug: memLower *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memLower DIV 100) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memLower DIV 10) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + memLower MOD 10));
-		SYSTEM.PORTOUT(0E9H, "U"); (* debug: memUpper in KB *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memUpper DIV 100000) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memUpper DIV 10000) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memUpper DIV 1000) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memUpper DIV 100) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + (memUpper DIV 10) MOD 10));
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("0") + memUpper MOD 10));
 	ELSE
 		HALT(99);
 	END;
@@ -876,9 +865,7 @@ BEGIN
 	SYSTEM.GETREG(6, initRegs[0]);  SYSTEM.GETREG(7, initRegs[1]); (* ESI & EDI *)
 	SYSTEM.PUT(0472H, 01234H);	(* soft boot flag, for when we reboot *)
 	ReadBootTable;
-	SYSTEM.PORTOUT(0E9H, "B");
 	CheckMemory;
-	SYSTEM.PORTOUT(0E9H, "C");
 	SearchMP;
 	AllocateDMA;	(* must be called after SearchMP, as lowTop is modified *)
 	version := Version;

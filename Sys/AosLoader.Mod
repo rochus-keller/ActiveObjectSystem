@@ -466,7 +466,7 @@ VAR tag: CHAR;  i: LONGINT;  name, prevname: AosModules.Name;  mod: AosModules.M
 					CheckScope(scope.dsc[i], EUrecScope)
 				END
 			ELSE
-				prevname := name; ReadString8(r, name);
+				prevname := name; ReadString7(r, name);
 				IF level >= EUobjScope THEN
 					tmpErr := FALSE;
 					IF level = EUobjScope THEN r.RawNum(link) END;
@@ -495,13 +495,13 @@ BEGIN
 	r.Char(tag);
 	IF tag = 8AX THEN	(* use tag *)
 		i := 0;
-		ReadString8(r, name);
+		ReadString7(r, name);
 		WHILE (name # "") & (res = Ok) DO
 			mod := AosModules.ThisModule(name, res, msg);
 			IF res = Ok THEN
 				CheckScope(mod.export, EUobjScope)
 			END;
-			ReadString8(r, name)
+			ReadString7(r, name)
 		END
 	ELSE
 		res := FileCorrupt

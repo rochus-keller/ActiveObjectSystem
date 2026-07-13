@@ -60,15 +60,6 @@ TYPE
 			cname[j] := 0X;
 			mod := AosModules.ThisModule(mname, res, msg);	(* load the module *)
 			IF (res = Ok) & (cname # "") THEN
-		(*		proc := AosModules.ThisCommand(mod, cname);	(* look for the command *)
-				IF proc # NIL THEN	(* old style command *)
-					BEGIN {EXCLUSIVE} state := Loaded END;
-					AosOut.Enter; AosOut.String("Error: Old command "); AosOut.String(mname);
-					AosOut.Char("."); AosOut.String(cname); AosOut.Exit;
-					proc;	(* proc can call GetPar() and can modify restart flag *)
-					par.restart := FALSE;	(* do not restart after normal exit, only on exception *)
-					res := Ok; msg[0] := 0X
-				ELSE *)
 					parproc := AosModules.ThisCommandPar(mod, cname);	(* look for the parameterized command *)
 					IF parproc # NIL THEN	(* new style command *)
 						BEGIN {EXCLUSIVE} state := Loaded END;
@@ -76,9 +67,16 @@ TYPE
 						par.restart := FALSE;	(* do not restart after normal exit, only on exception *)
 						res := Ok; msg[0] := 0X
 					ELSE
-						res := CommandNotFound; COPY("Command not found", msg)
+						proc := AosModules.ThisCommand(mod, cname);	(* look for the old style command *)
+						IF proc # NIL THEN
+							BEGIN {EXCLUSIVE} state := Loaded END;
+							proc;	(* proc can call GetPar() and can modify restart flag *)
+							par.restart := FALSE;	(* do not restart after normal exit, only on exception *)
+							res := Ok; msg[0] := 0X
+						ELSE
+							res := CommandNotFound; COPY("Command not found", msg)
+						END
 					END
-			(*	END*)
 			END;
 		ELSE
 			AosOut.Enter;  AosOut.String("AosCommands: Exception handled");  AosOut.Exit;

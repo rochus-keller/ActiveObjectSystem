@@ -7,7 +7,7 @@
 IMPORT SYSTEM, AosBoot, AosLocks, AosOut, AosMemory;
 
 CONST
-	DebugValue = 0DEADDEADH;	(* set non-0 to clear free storage to this value *)
+	DebugValue = 0;	(* set non-0 to clear free storage to this value *)
 	Trace = TRUE;	(* include trace code *)
 	Stats = TRUE;	(* maintain statistical counters *)
 	
@@ -105,7 +105,6 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 	IF Stats THEN INC(Nmark) END;
 	block := SYSTEM.VAL(LONGINT, p);
 	IF (block < beginBlockAdr) OR (block >= endBlockAdr) THEN	(* UNSIGNED *)
-		AosOut.String("OutPtr");  AosOut.Hex(block, 9);  AosOut.Ln;	(* remove *)
 		RETURN	(* temporary (buffers?) *)
 	END;
 	IF ~(SubObjBit IN SYSTEM.VAL(SET, block)) THEN	(* block is not a SubObj pointer *)
@@ -131,16 +130,9 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 				(* mask out MarkBit, because block may be a TypeDesc start pointer *)
 			tdTag := SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, tdTag) - {MarkBit}) - 4;	(* tdTag = ADR(tdesctag) *)
 			SYSTEM.GET(tdTag, s);  SYSTEM.PUT(tdTag, s + {MarkBit});	(* mark tdesc *)
-			SYSTEM.PORTOUT(0E9H, CHR(ORD("R")));
-			AosOut.Hex(tag, 9);
-			AosOut.Hex(SYSTEM.GET32(tag-8), 9);
-			AosOut.Hex(SYSTEM.TYPECODE(RootObject), 9);
-			IF (SubObjBit IN SYSTEM.VAL(SET, tag)) THEN SYSTEM.PORTOUT(0E9H, CHR(ORD("S"))) END;
-			IF (SYSTEM.GET32(tag-8) = SYSTEM.TYPECODE(RootObject)) THEN SYSTEM.PORTOUT(0E9H, CHR(ORD("T"))) END;
 			IF (SubObjBit IN SYSTEM.VAL(SET, tag)) & (SYSTEM.GET32(tag-8) = SYSTEM.TYPECODE(RootObject)) THEN
 				SYSTEM.PUT(block, rootList);  (* link *)
-				rootList := block;
-				SYSTEM.PORTOUT(0E9H, CHR(ORD("+")))
+				rootList := block
 			END;
 				(* move into element *)
 			IF arrayBit # {} THEN SYSTEM.GET(block+8, currElem)	(* firstElem *)
@@ -150,7 +142,6 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 			LOOP	(* subgraph traversal *)
 				INC(tag, 4);	(* tag = ADR(ptrOfs[0]) *)
 				SYSTEM.GET(tag, ptrOfs);
-				SYSTEM.PORTOUT(0E9H, CHR(ORD("a") + SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, tag) * {0,1,2,3})));
 				ASSERT(ptrOfs MOD 4 = 0);	(* temporary sanity check (no deep copy flag) *)
 				IF ptrOfs < MinPtrOfs THEN	(* end of element *)
 					INC(tag, ptrOfs-MinPtrOfs);	(* tag = ADR(recsize) *)
@@ -164,7 +155,7 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 							ASSERT(arrayBit = {});	(* protected object can not be array element *)
 							SYSTEM.PUT(block-4, tag)
 						END;
-						IF father = NilVal THEN SYSTEM.PORTOUT(0E9H, "X"); EXIT END;	(* end of subgraph traversal *)
+						IF father = NilVal THEN EXIT END;	(* end of subgraph traversal *)
 							(* restore values of father *)
 						SYSTEM.GET(father-4, tag);
 						arrayBit := SYSTEM.VAL(SET, tag) * {ArrayBit};
@@ -182,7 +173,7 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 					SYSTEM.GET(ptrOfs, field);
 					ASSERT(ptrOfs MOD 4 = 0);	(* temporary sanity check (no deep copy flag) *)
 					IF field = NilVal THEN
-						SYSTEM.PORTOUT(0E9H, "0")
+						(* nil pointer *)
 					ELSIF (field < beginBlockAdr) OR (field >= endBlockAdr) THEN	(* UNSIGNED *)
 						(*AosOut.String("OutPtr");  AosOut.Hex(field, 9);  AosOut.Hex(ptrOfs, 9);  AosOut.Ln*)
 					ELSE
@@ -200,7 +191,6 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 								SYSTEM.GET(pTagAdr, s)	(* tag & bits *)
 							END;
 							IF ~(MarkBit IN s) THEN	(* not marked => move down in graph *)
-								SYSTEM.PORTOUT(0E9H, "D"); AosOut.Hex(field, 9);
 								SYSTEM.GET(field-4, downTag);
 								IF (SubObjBit IN SYSTEM.VAL(SET, downTag)) & (SYSTEM.GET32(SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, downTag)-{ArrayBit})-8) = SYSTEM.TYPECODE(RootObject)) THEN
 									SYSTEM.PUT(field, rootList);  (* link *)
@@ -232,7 +222,6 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 							ELSE	(* marked - skip *)
 							END
 						ELSE	(* field is a SubObj *)
-							SYSTEM.PORTOUT(0E9H, "S");
 							SYSTEM.GET(field-4, downTag);	(* indirect tag *)
 							t := SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, downTag) - {ArrayBit}) - 4;
 								(* remove array bit because of array SubObjs in module block *)
@@ -248,22 +237,18 @@ BEGIN	(* {p is RecBlk, ArrayBlk or SubObj} *)
 		ELSE	(* marked - skip *)
 		END
 	ELSE	(* p is a SubObj *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("Z")));  AosOut.Hex(block, 9);
 		SYSTEM.GET(block-4, tag);	(* indirect tag *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("t")));  AosOut.Hex(tag, 9);
 		t := SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, tag) - {ArrayBit}) - 4;
 			(* remove array bit because of array SubObjs in module block *)
 		SYSTEM.GET(SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, tag) - {ArrayBit}) - 4, tag);	(* indirect tag *)
 			(* remove mark bit because it may already be marked *)
 		tag := SYSTEM.VAL(LONGINT, SYSTEM.VAL(SET, tag) - {MarkBit}) - 4;	(* ADR(tag) *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("u")));  AosOut.Hex(tag, 9);  AosOut.Hex(t, 9);
 		ASSERT(t = tag);	(* temporary sanity check, always true => can remove indirection here *)
 		SYSTEM.GET(tag, s);
 		IF (SubObjBit IN s) & (SYSTEM.GET32(SYSTEM.VAL(LONGINT, s - {ArrayBit,FreeBit,MarkBit})-8) =  SYSTEM.TYPECODE(RootObject)) THEN
 			HALT(99)	(* untraced rootObj! *)
 		END;
-		SYSTEM.PUT(tag, s + {MarkBit});	(* mark it *)
-		SYSTEM.PORTOUT(0E9H, CHR(ORD("!")))
+		SYSTEM.PUT(tag, s + {MarkBit})	(* mark it *)
 	END
 END Mark;
 
@@ -396,14 +381,12 @@ BEGIN
 		WHILE i <= FreeLists DO
 			ptr := freeList[i];
 			IF ptr # NilVal THEN
-				SYSTEM.PORTOUT(0E9H, CHR(ORD("F")));
 				AosOut.Int(i, 1); AosOut.Char(" ");
 				AosOut.Hex(ptr, 9); AosOut.Char(" ")
 			END;
 			WHILE ptr # NilVal DO
 				IF SYSTEM.GET32(ptr+12) # DebugValue THEN
 					SYSTEM.GET(ptr+4, size);	(* size of free block, excluding tag *)
-					SYSTEM.PORTOUT(0E9H, CHR(ORD("f")));
 					AosOut.Hex(ptr, 9); AosOut.Char(" ");
 					AosOut.Int(size, 1); AosOut.Char(" ");
 					AosOut.Int(size-8, 1); AosOut.Ln;
@@ -637,10 +620,6 @@ VAR
 	stack: ARRAY AosBoot.MaxCPU OF AosMemory.Stack;
 	time1, time2, time3, time4, time5, time6: HUGEINT; first: BOOLEAN;
 BEGIN
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("G")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("C")));
-	AosOut.Hex(beginBlockAdr, 9); AosOut.Char(" ");
-	AosOut.Hex(endBlockAdr, 9); AosOut.Ln;
 	AosLocks.Acquire(AosLocks.AosHeap);	(* protect from interrupts *)
 	IF Stats THEN INC(Ngc) END;
 	IF Trace & (traceHeap - {0,1,2,6} # {}) THEN
@@ -651,23 +630,13 @@ BEGIN
 	END;
 	numCandidates := 0; rootList := NilVal;
 	IF Stats THEN Nmark := 0; Nmarked := 0; Nsweeped := 0 END;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("M")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("k")));
 	Mark(root);
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("M")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("d")));
 	IF Trace THEN time2 := AosBoot.GetTimer(); first := TRUE END;
 		(* check kernel stacks *)
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("K")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("s")));
 	AosMemory.GetKernelStacks(stack);
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("K")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("d")));
 	FOR i := 0 TO AosBoot.MaxCPU-1 DO
 		RegisterCandidates(stack[i].adr, stack[i].high - stack[i].adr)
 	END;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("R")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("c")));
 	REPEAT
 		REPEAT
 			IF rootList # NilVal THEN	(* check root objects *)
@@ -696,17 +665,9 @@ BEGIN
 		AosOut.String("rootList # NIL "); WriteType(tagAdr); AosOut.Ln
 	END;*)
 	IF Trace THEN time4 := AosBoot.GetTimer() END;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("S")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("w")));
 	Sweep;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("S")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("d")));
 	IF Trace THEN time5 := AosBoot.GetTimer() END;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("D")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("c")));
 	IF DebugValue # 0 THEN DebugClear END;
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("D")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("d")));
 	IF Trace & (traceHeap - {0,1,2,6} # {}) THEN
 		time6 := AosBoot.GetTimer();
 		ShowTimeDiff(time1, time6, "tot");
@@ -1127,24 +1088,11 @@ BEGIN
 	END;
 	(* initBlock now anchors the init code block to prevent GC *)
 		(* now initBlock points to last block, i.e. the init calls => they won't be GC'ed *)
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("I")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("b")));
-	AosOut.Hex(SYSTEM.VAL(LONGINT, initBlock), 9); AosOut.Ln;
-	
 		(* initial free block *)
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("H")));	(* debug: heap init free block *)
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("b")));
-	AosOut.Hex(beginBlockAdr, 9); AosOut.Char(" ");
-	AosOut.Hex(endBlockAdr, 9); AosOut.Char(" ");
-	AosOut.Hex(freeBlockAdr, 9); AosOut.Ln;
 	p := freeBlockAdr+4;  s := SYSTEM.VAL(SET, p) + {FreeBit};
 	SYSTEM.PUT(p-4, s);	(* tag *)
 	SYSTEM.PUT(p, endBlockAdr-p);	(* size *)
 	SYSTEM.PUT(p+4, NIL);	(* next *)
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("H")));
-	SYSTEM.PORTOUT(0E9H, CHR(ORD("e")));
-	AosOut.Hex(SYSTEM.VAL(LONGINT, s), 9); AosOut.Char(" ");
-	AosOut.Hex(endBlockAdr-p, 9); AosOut.Ln;
 		(* the first garbage collect will be done in AosActive, after trap handling installed *)
 	lastFreeListAdr := SYSTEM.ADR(freeList[FreeLists])
 END Init;
