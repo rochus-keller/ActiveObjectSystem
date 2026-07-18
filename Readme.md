@@ -72,6 +72,14 @@ framebuffer entirely in 32-bit protected mode.
 
 Now, finally, the system boots and the display driver is dynamically loaded from the emulated drive. Next I try to run the included Oberon System on top of AOS.
 
+### 2026-07-18
+
+The classic Oberon System boots. Not many changes were necessary for this. I had to add the Oberon System support files to rootfs, include
+some more modules into the build and add some more commands to the config string, such as keyboard and mouse install and call of System.Init.
+See screenshot. This is not yet the Bluebottle Window Manager, but we directly boot into the Oberon System
+
+![Oberon System on AOS](http://software.rochus-keller.ch/classic_oberon_system_on_aos.png)
+
 ---
 
 ## Related Projects
